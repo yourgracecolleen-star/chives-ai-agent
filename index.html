@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chives AI Agent</title>
+  <title>Chives AI Agent — AWS, NumPy &amp; Qiskit Assistant</title>
+  <meta name="description" content="Data-resident Enterprise AI Agent powered by Amazon Bedrock in ca-central-1 with AWS, NumPy, and Qiskit helpers plus per-token usage metering." />
+  <meta name="keywords" content="AI agent, AWS Bedrock, ca-central-1, NumPy, Qiskit, Enterprise AI, Capacitor, token metering" />
+  <meta property="og:title" content="Chives AI Agent" />
+  <meta property="og:description" content="Enterprise AI Agent powered by Amazon Bedrock (ca-central-1) with AWS, NumPy, and Qiskit helpers." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
   <style>
     :root {
       --bg: #0b1116;
@@ -516,13 +522,40 @@
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    function respond(query) {
+    const API_ENDPOINT = "https://ede2ca2p24.execute-api.ca-central-1.amazonaws.com";
+
+    async function respond(query) {
+      try {
+        const res = await fetch(API_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: query })
+        });
+        const data = await res.json();
+        if (res.ok && data.reply) {
+          const u = data.usage || {};
+          appendMessage(
+            "agent",
+            data.reply.replace(/</g, "&lt;").replace(/\n/g, "<br>"),
+            `✓ bedrock(${data.model}) | tokens: in=${u.inputTokens || 0} out=${u.outputTokens || 0} total=${u.totalTokens || 0}`
+          );
+          return;
+        }
+        const reason = data.error || `HTTP ${res.status}`;
+        respondLocal(query, `⚠ live API (${reason}) — using local fallback`);
+      } catch (err) {
+        respondLocal(query, "⚠ live API unreachable — using local fallback");
+      }
+    }
+
+    function respondLocal(query, tracePrefix) {
       const q = query.toLowerCase();
+      const prefix = tracePrefix ? tracePrefix + " | " : "";
       if (q.includes("s3") || q.includes("cloudfront") || q.includes("deploy")) {
         appendMessage(
           "agent",
           "Here is the safe deployment pattern for your <strong>ca-central-1</strong> project (private S3 bucket + CloudFront OAC):",
-          "→ tool: aws_architect(region='ca-central-1', pattern='s3-cloudfront-oac')",
+          prefix + "→ tool: aws_architect(region='ca-central-1', pattern='s3-cloudfront-oac')",
           `aws s3api create-bucket \\
   --bucket chives-ai-agent-857878137077 \\
   --region ca-central-1 \\
@@ -536,7 +569,7 @@ aws s3 cp index.html s3://chives-ai-agent-857878137077/index.html \\
         appendMessage(
           "agent",
           "Here is a minimal 2-qubit Bell state circuit in Qiskit:",
-          "→ tool: code_gen(lang='python', lib='qiskit')",
+          prefix + "→ tool: code_gen(lang='python', lib='qiskit')",
           `from qiskit import QuantumCircuit
 
 qc = QuantumCircuit(2, 2)
@@ -549,7 +582,7 @@ print(qc.draw())`
         appendMessage(
           "agent",
           "Here is a safe vectorized L2 row-normalization helper using NumPy:",
-          "→ tool: code_gen(lang='python', lib='numpy')",
+          prefix + "→ tool: code_gen(lang='python', lib='numpy')",
           `import numpy as np
 
 def normalize_rows(x: np.ndarray) -> np.ndarray:
@@ -560,13 +593,13 @@ def normalize_rows(x: np.ndarray) -> np.ndarray:
         appendMessage(
           "agent",
           "Key rules for your AWS project: keep all Regional resources in <strong>ca-central-1</strong>, avoid Lambda@Edge and StackSets, and check spend status in AWS Settings if you hit unexpected Access Denied errors.",
-          "→ tool: policy_check(profile='Worthitt', region='ca-central-1')"
+          prefix + "→ tool: policy_check(profile='Worthitt', region='ca-central-1')"
         );
       } else {
         appendMessage(
           "agent",
           `I logged your request: <em>"${query.replace(/</g, "&lt;")}"</em>. Try asking about <strong>S3 + CloudFront deploy</strong>, a <strong>Qiskit Bell state</strong>, or a <strong>NumPy helper</strong>.`,
-          "→ tool: router(intent='general')"
+          prefix + "→ tool: router(intent='general')"
         );
       }
     }
