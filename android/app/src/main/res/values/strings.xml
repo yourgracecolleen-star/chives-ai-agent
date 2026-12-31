@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Chives AI Agent</string>
+    <string name="title_activity_main">Chives AI Agent</string>
+    <string name="package_name">com.worthitt.chivesai</string>
+    <string name="custom_url_scheme">com.worthitt.chivesai</string>
+</resources>

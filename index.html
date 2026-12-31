@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chives AI Agent</title>
+  <style>
+    :root {
+      --bg: #0b1116;
+      --surface: #111a22;
+      --surface-2: #17232e;
+      --border: #223342;
+      --text: #e6f0f5;
+      --muted: #8aa0b2;
+      --accent: #34d399;
+      --accent-dim: rgba(52, 211, 153, 0.14);
+      --accent-border: rgba(52, 211, 153, 0.35);
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --radius: 14px;
+      --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 270px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 16px;
+      gap: 20px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #059669, #34d399);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #04130d;
+      font-size: 18px;
+      box-shadow: 0 0 20px rgba(52, 211, 153, 0.25);
+    }
+
+    .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 11px; color: var(--muted); }
+
+    .nav-group { display: flex; flex-direction: column; gap: 6px; }
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 0 8px 4px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn:hover { background: var(--surface-2); color: var(--text); }
+    .nav-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tool-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+
+    .switch {
+      width: 32px;
+      height: 18px;
+      background: #2b3f50;
+      border-radius: 99px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .switch.on { background: var(--accent); }
+    .switch::after {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #0b1116;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.15s;
+    }
+    .switch.on::after { transform: translateX(14px); }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 6px;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* Main */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    header {
+      height: 60px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: rgba(17, 26, 34, 0.7);
+      backdrop-filter: blur(8px);
+    }
+
+    .header-title { font-size: 15px; font-weight: 600; }
+    .badges { display: flex; gap: 8px; }
+    .badge {
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.green {
+      background: var(--accent-dim);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .panel { display: none; flex: 1; flex-direction: column; min-height: 0; }
+    .panel.active { display: flex; }
+
+    /* Chat */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .msg {
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg-bubble {
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      line-height: 1.55;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .msg.user .msg-bubble {
+      background: #132c25;
+      border-color: var(--accent-border);
+      align-self: flex-end;
+      max-width: 75%;
+    }
+
+    .trace {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: #0d151c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #9be7c7;
+    }
+
+    pre {
+      background: #090f14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: #d6e9f2;
+    }
+
+    .prompts {
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0 24px;
+    }
+
+    .chip {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover { border-color: var(--accent-border); color: var(--accent); }
+
+    .composer {
+      border-top: 1px solid var(--border);
+      padding: 14px 24px;
+      background: var(--surface);
+    }
+
+    .composer-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="text"], textarea {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-family: var(--font);
+      outline: none;
+    }
+    input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
+
+    .btn {
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #04130d;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Tasks */
+    .content-pad {
+      padding: 24px;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .task-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .task-row.done span { text-decoration: line-through; color: var(--muted); }
+    .task-row span { flex: 1; font-size: 14px; }
+
+    /* Cards grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card h3 { font-size: 14.5px; }
+    .card p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    @media (max-width: 780px) {
+      aside { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div class="logo">C</div>
+      <div>
+        <h1>Chives AI</h1>
+        <p>Agent Workspace</p>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Workspace</div>
+      <button class="nav-btn active" data-tab="chat">💬 Agent Chat</button>
+      <button class="nav-btn" data-tab="tasks">✅ Task Queue</button>
+      <button class="nav-btn" data-tab="tools">⚡ Code Helpers</button>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Enabled Tools</div>
+      <div class="tool-toggle">
+        <span>AWS (`ca-central-1`)</span>
+        <div class="switch on" onclick="this.classList.toggle('on')"></div>
+      </div>
+      <div class="tool-toggle">
+        <span>NumPy / SciPy</span>
+        <div class="switch on" onclick="this.classList.toggle('on')"></div>
+      </div>
+      <div class="tool-toggle">
+        <span>Qiskit Circuits</span>
+        <div class="switch on" onclick="this.classList.toggle('on')"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div><span class="status-dot"></span><strong>Agent Online</strong></div>
+      <div style="color: var(--muted);">Region: ca-central-1</div>
+      <div style="color: var(--muted);">Profile: Worthitt</div>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="header-title" id="headerTitle">Chives AI — Agent Chat</div>
+      <div class="badges">
+        <span class="badge green">AWS Ready</span>
+        <span class="badge">ca-central-1</span>
+      </div>
+    </header>
+
+    <!-- Chat Panel -->
+    <section class="panel active" id="panel-chat">
+      <div class="messages" id="messages">
+        <div class="msg">
+          <div class="trace">✓ initialized: chives-agent v1.0 | tools: [aws, numpy, qiskit] | region: ca-central-1</div>
+          <div class="msg-bubble">
+            Hi! I'm <strong>Chives AI</strong>, your lightweight agent workspace. Ask me to draft AWS deployment commands for <code>ca-central-1</code>, generate a Qiskit circuit, or write a NumPy helper.
+          </div>
+        </div>
+      </div>
+
+      <div class="prompts">
+        <button class="chip" onclick="quickPrompt('Plan an S3 + CloudFront deploy in ca-central-1')">Deploy S3 + CloudFront</button>
+        <button class="chip" onclick="quickPrompt('Create a Qiskit Bell state circuit')">Qiskit Bell State</button>
+        <button class="chip" onclick="quickPrompt('Write a NumPy matrix normalization helper')">NumPy Helper</button>
+        <button class="chip" onclick="quickPrompt('Check AWS project rules for ca-central-1')">Project Rules</button>
+      </div>
+
+      <div class="composer">
+        <form class="composer-inner" onsubmit="handleSend(event)">
+          <input type="text" id="chatInput" placeholder="Ask Chives AI to plan, code, or check something..." autocomplete="off" />
+          <button class="btn" type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Tasks Panel -->
+    <section class="panel" id="panel-tasks">
+      <div class="content-pad">
+        <form class="composer-inner" style="max-width:none; margin:0;" onsubmit="addTask(event)">
+          <input type="text" id="taskInput" placeholder="Add an agent task (saved in browser)..." />
+          <button class="btn" type="submit">Add Task</button>
+        </form>
+        <div id="taskList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+    </section>
+
+    <!-- Tools Panel -->
+    <section class="panel" id="panel-tools">
+      <div class="content-pad">
+        <div class="grid">
+          <div class="card">
+            <h3>☁️ AWS Static Host</h3>
+            <p>Private S3 bucket in <code>ca-central-1</code> fronted by CloudFront Origin Access Control (OAC).</p>
+            <button class="btn secondary" onclick="switchTab('chat'); quickPrompt('Plan an S3 + CloudFront deploy in ca-central-1')">Generate Steps</button>
+          </div>
+          <div class="card">
+            <h3>⚛️ Qiskit Bell State</h3>
+            <p>Ready-to-run 2-qubit entangled circuit using Qiskit's <code>QuantumCircuit</code>.</p>
+            <button class="btn secondary" onclick="switchTab('chat'); quickPrompt('Create a Qiskit Bell state circuit')">Generate Code</button>
+          </div>
+          <div class="card">
+            <h3>📐 NumPy Normalization</h3>
+            <p>Vectorized L2 normalization with zero-division safety for scientific arrays.</p>
+            <button class="btn secondary" onclick="switchTab('chat'); quickPrompt('Write a NumPy matrix normalization helper')">Generate Code</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const titles = {
+      chat: "Chives AI — Agent Chat",
+      tasks: "Chives AI — Task Queue",
+      tools: "Chives AI — Code Helpers"
+    };
+
+    function switchTab(tab) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + tab));
+      document.getElementById("headerTitle").textContent = titles[tab];
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    const messagesEl = document.getElementById("messages");
+    const chatInput = document.getElementById("chatInput");
+
+    function appendMessage(role, text, traceText, codeBlock) {
+      const wrap = document.createElement("div");
+      wrap.className = "msg " + role;
+      if (traceText) {
+        const t = document.createElement("div");
+        t.className = "trace";
+        t.textContent = traceText;
+        wrap.appendChild(t);
+      }
+      const b = document.createElement("div");
+      b.className = "msg-bubble";
+      b.innerHTML = text;
+      if (codeBlock) {
+        const pre = document.createElement("pre");
+        pre.textContent = codeBlock;
+        b.appendChild(pre);
+      }
+      wrap.appendChild(b);
+      messagesEl.appendChild(wrap);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function respond(query) {
+      const q = query.toLowerCase();
+      if (q.includes("s3") || q.includes("cloudfront") || q.includes("deploy")) {
+        appendMessage(
+          "agent",
+          "Here is the safe deployment pattern for your <strong>ca-central-1</strong> project (private S3 bucket + CloudFront OAC):",
+          "→ tool: aws_architect(region='ca-central-1', pattern='s3-cloudfront-oac')",
+          `aws s3api create-bucket \\
+  --bucket chives-ai-agent-857878137077 \\
+  --region ca-central-1 \\
+  --create-bucket-configuration LocationConstraint=ca-central-1 \\
+  --profile Worthitt
+
+aws s3 cp index.html s3://chives-ai-agent-857878137077/index.html \\
+  --profile Worthitt`
+        );
+      } else if (q.includes("qiskit") || q.includes("bell") || q.includes("quantum")) {
+        appendMessage(
+          "agent",
+          "Here is a minimal 2-qubit Bell state circuit in Qiskit:",
+          "→ tool: code_gen(lang='python', lib='qiskit')",
+          `from qiskit import QuantumCircuit
+
+qc = QuantumCircuit(2, 2)
+qc.h(0)
+qc.cx(0, 1)
+qc.measure([0, 1], [0, 1])
+print(qc.draw())`
+        );
+      } else if (q.includes("numpy") || q.includes("matrix")) {
+        appendMessage(
+          "agent",
+          "Here is a safe vectorized L2 row-normalization helper using NumPy:",
+          "→ tool: code_gen(lang='python', lib='numpy')",
+          `import numpy as np
+
+def normalize_rows(x: np.ndarray) -> np.ndarray:
+    norms = np.linalg.norm(x, axis=-1, keepdims=True)
+    return np.divide(x, norms, out=np.zeros_like(x, dtype=float), where=norms != 0)`
+        );
+      } else if (q.includes("rule") || q.includes("region")) {
+        appendMessage(
+          "agent",
+          "Key rules for your AWS project: keep all Regional resources in <strong>ca-central-1</strong>, avoid Lambda@Edge and StackSets, and check spend status in AWS Settings if you hit unexpected Access Denied errors.",
+          "→ tool: policy_check(profile='Worthitt', region='ca-central-1')"
+        );
+      } else {
+        appendMessage(
+          "agent",
+          `I logged your request: <em>"${query.replace(/</g, "&lt;")}"</em>. Try asking about <strong>S3 + CloudFront deploy</strong>, a <strong>Qiskit Bell state</strong>, or a <strong>NumPy helper</strong>.`,
+          "→ tool: router(intent='general')"
+        );
+      }
+    }
+
+    function handleSend(e) {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      appendMessage("user", text.replace(/</g, "&lt;"));
+      chatInput.value = "";
+      setTimeout(() => respond(text), 220);
+    }
+
+    function quickPrompt(text) {
+      chatInput.value = text;
+      handleSend(new Event("submit"));
+    }
+
+    // Tasks
+    const STORAGE_KEY = "chives_ai_tasks";
+    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || [
+      { text: "Verify AWS project credentials in ca-central-1", done: true },
+      { text: "Review Chives AI Agent single-page app", done: false },
+      { text: "Deploy index.html to S3 + CloudFront", done: false }
+    ];
+
+    function renderTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      const list = document.getElementById("taskList");
+      list.innerHTML = "";
+      tasks.forEach((t, i) => {
+        const row = document.createElement("div");
+        row.className = "task-row" + (t.done ? " done" : "");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = t.done;
+        cb.onchange = () => { tasks[i].done = cb.checked; renderTasks(); };
+        const span = document.createElement("span");
+        span.textContent = t.text;
+        const del = document.createElement("button");
+        del.className = "btn secondary";
+        del.style.padding = "6px 10px";
+        del.textContent = "Delete";
+        del.onclick = () => { tasks.splice(i, 1); renderTasks(); };
+        row.append(cb, span, del);
+        list.appendChild(row);
+      });
+    }
+
+    function addTask(e) {
+      e.preventDefault();
+      const inp = document.getElementById("taskInput");
+      const val = inp.value.trim();
+      if (!val) return;
+      tasks.unshift({ text: val, done: false });
+      inp.value = "";
+      renderTasks();
+    }
+
+    renderTasks();
+  </script>
+</body>
+</html>
